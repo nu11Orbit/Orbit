@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GitHubProvider from "next-auth/providers/github";
 import GoogleProvider from "next-auth/providers/google";
-import { connectToDatabase } from "./db";
+import { getDatabase } from "./db";
 import { NextAuthOptions } from "next-auth";
 
 export const authOptions: NextAuthOptions = {
@@ -20,7 +20,7 @@ export const authOptions: NextAuthOptions = {
         }
 
         try {
-          await connectToDatabase();
+          await getDatabase();
           const user = await User.findOne({ email: credentials.email });
 
           if (!user) {

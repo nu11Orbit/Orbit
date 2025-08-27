@@ -1,4 +1,4 @@
-import { connectToDatabase } from "@/lib/db";
+import { getDatabase } from "@/lib/db";
 import User from "@/models/user";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await connectToDatabase();
+    await getDatabase();
 
     const existingUser = await User.findOne({ email });
     if (existingUser) {

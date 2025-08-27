@@ -1,46 +1,47 @@
-import mongoose, { Mongoose } from "mongoose";
+import { MongoClient, type Db } from "mongodb"
 
-const MONGODB_URI = process.env.MONGODB_URI!;
-
-if(!MONGODB_URI) {
-    throw new Error("Please define mongo_uri in env variables");
+if (process.env.NODE_ENV === "development") {
+  require("dotenv").config({ path: ".env.local" })
 }
 
-// Extend NodeJS.Global interface to include mongoose
-declare global {
-  // eslint-disable-next-line no-var
-  var mongoose: {
-    conn: Mongoose | null;
-    promise: Promise<Mongoose> | null;
-  };
+if (!process.env.MONGODB_URI) {
+  throw new Error("Please add your MongoDB URI to .env.local")
 }
 
-let cached = global.mongoose;
+const uri = process.env.MONGODB_URI
 
-if(!cached) {
-    cached = global.mongoose = { conn: null, promise: null };
+const options = {
+  maxPoolSize: 10,
+  serverSelectionTimeoutMS: 5000,
+  socketTimeoutMS: 45000,
+  maxIdleTimeMS: 30000,
+  retryWrites: true,
 }
 
-export async function connectToDatabase() {
-    if(cached.conn) {
-        return cached.conn;
-    }
+let client: MongoClient
+let clientPromise: Promise<MongoClient>
 
-    if(!cached.promise){
-        const opts = {
-            bufferCommands: true,
-            maxPoolSize: 10,
-        };
+if (process.env.NODE_ENV === "development") {
+  // In development mode, use a global variable so that the value
+  // is preserved across module reloads caused by HMR (Hot Module Replacement).
+  const globalWithMongo = global as typeof globalThis & {
+    _mongoClientPromise?: Promise<MongoClient>
+  }
 
-        mongoose.connect(MONGODB_URI, opts).then(() => mongoose.connection);
-    }
+  if (!globalWithMongo._mongoClientPromise) {
+    client = new MongoClient(uri, options)
+    globalWithMongo._mongoClientPromise = client.connect()
+  }
+  clientPromise = globalWithMongo._mongoClientPromise
+} else {
+  // In production mode, it's best to not use a global variable.
+  client = new MongoClient(uri, options)
+  clientPromise = client.connect()
+}
 
-    try {
-        cached.conn = await cached.promise;
-    } catch (error) {
-        cached.promise = null;
-        throw error;
-    }
+export default clientPromise
 
-    return cached.conn;
+export async function getDatabase(): Promise<Db> {
+  const client = await clientPromise
+  return client.db("pastel-todo")
 }
